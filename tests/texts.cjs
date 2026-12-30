@@ -24,5 +24,5 @@ const X=[
 ];
 const f=(w,t)=>Object.fromEntries(w.Score.find(t).map(p=>[p.g.id,p.failed?'X':p.raw]));const J=o=>JSON.stringify(Object.fromEntries(Object.entries(o).sort()));
 let a=0,b=0;for(const[n,t,e]of X){const x=J(f(A,t)),y=J(f(B,t)),z=J(e);if(x!==z){a++;console.log('NOW ',n,'got',x,'want',z)}if(y!==z){b++;console.log('  FIXED FAILS',n,'got',y,'want',z)}}
-console.log(X.length,'texts; current wrong',a,'fixed wrong',b);
-for(const s of ['Farflung '.repeat(2200),'Krillion #1 '.repeat(1600),'maptap '.repeat(2800),'minute cryptic '.repeat(1300),'Krillion #1'+' '.repeat(19000)+'\n'.repeat(900),'1,234'.repeat(4000)]){let q=Date.now();B.Score.find(s.slice(0,20000));console.log('time ms',Date.now()-q)}
+console.log(X.length,'texts; current wrong',a,'fixed wrong',b);if(a||b)process.exitCode=1;
+for(const s of ['Farflung '.repeat(2200),'Krillion #1 '.repeat(1600),'maptap '.repeat(2800),'minute cryptic '.repeat(1300),'Krillion #1'+' '.repeat(19000)+'\n'.repeat(900),'1,234'.repeat(4000)]){let q=Date.now();B.Score.find(s.slice(0,20000));const ms=Date.now()-q;console.log('time ms',ms);if(ms>500){console.log('TOO SLOW (possible regex blow-up)');process.exitCode=1}}

@@ -58,7 +58,7 @@
 
   window.openStore = async () => {
     if (!live) return local();
-    await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+    await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/supabase.js'; // supabase-js 2.45.4, served from this site so no third-party script runs here
       s.onload = res; s.onerror = () => rej(new Error('Could not reach the server. Check your connection and reload.')); document.head.append(s); });
     return remote(window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY));
   };

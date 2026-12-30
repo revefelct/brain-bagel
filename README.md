@@ -50,3 +50,5 @@ Tests: `cd tests && npm install && npm test` checks the score readers and the da
 Scores are self-reported. The database rejects impossible ones but can't prove a score is real.
 
 Brain Bagel isn't affiliated with or endorsed by any of the games it links to. Their names belong to their owners, and their screenshots are left out of this repository.
+
+Security notes and known limits are in [SECURITY.md](SECURITY.md).
