@@ -16,8 +16,8 @@
   const sameTab = !framed && !installed && matchMedia('(pointer:coarse)').matches, newTab = sameTab ? '' : 'target="_blank" rel="noopener"';
   const canRead = !framed && !APP && !!(navigator.clipboard && navigator.clipboard.readText);
   const cats = [['all', 'All'], ['left', 'Still to play'], ['words', 'Words'], ['maps', 'Maps'], ['trivia', 'Trivia and more']];
-  const VERSION = '2026.12.30';   // keep the same as version.json: open pages compare the two and reload themselves
-  const NEWS = ['Pin a main group and flip between groups', 'Group creators can pick the 1 to 5 games that count', 'New rankings: averages, days won, streaks and all time', 'Invite friends to Brain Bagel without adding them to a group', 'Farflung scores paste correctly. If yours says 500, paste it again'];
+  const VERSION = '2026.12.30.2';   // keep the same as version.json: open pages compare the two and reload themselves
+  const NEWS = ['Every group is on the home page. Tap one to see just its games', 'Group creators can pick or change games right there', 'A slimmer menu bar, with no blank space under it'];
   let db, me = null, mine = [], groups = [], invites = [], cat = '', scope = null, gsel = '', view = 'games', lastDay = today(), away = true, todo = null;
 
   // Most-played first. A play is a day you opened the game here or logged a score, over the last 90 days. Ties keep the house order.
@@ -36,23 +36,24 @@
   /* ---------- games ---------- */
   function drawGames() {
     $('#date').textContent = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-    // Opens on your main group's games when it has picked some.
-    let gc = cat.startsWith('g:') && groups.find(g => 'g:' + g.id === cat && picksOf(g)); if (!cat && db) { gc = picksOf(mainGroup()) && mainGroup(); cat = gc ? 'g:' + gc.id : ''; } else if (cat.startsWith('g:') && !gc) cat = '';
-    const sel = cat || 'all', pool = gc ? picksOf(gc) : scored, n = pool.filter(g => scoreOf(g.id)).length;
+    // Opens on your main group. A group that hasn't picked games shows them all, with a way to pick.
+    let gc = cat.startsWith('g:') && groups.find(g => 'g:' + g.id === cat); if (!cat && db) { gc = mainGroup(); cat = gc ? 'g:' + gc.id : ''; } else if (cat.startsWith('g:') && !gc) cat = '';
+    const sel = cat || 'all', own5 = gc && picksOf(gc), pool = own5 || scored, n = pool.filter(g => scoreOf(g.id)).length;
     const h = hold.get(), k = h && h.day === today() ? h.list.length : 0; $('#held').hidden = !k; $('#held').innerHTML = `<b>${k} ${k === 1 ? 'score' : 'scores'} waiting</b><span>Add a name to save ${k === 1 ? 'it' : 'them'}</span>`;
     $('#count').textContent = `${n} of ${pool.length} logged`;
     $('#prog').innerHTML = pool.map((g, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
     $('#prog').setAttribute('aria-label', `${n} of ${pool.length} games logged today`);
-    const own = groups.filter(picksOf).map(g => ['g:' + g.id, star(g) + g.name]), lead = gc ? [...own, cats[0]] : [cats[0], ...own];
+    const own = groups.map(g => ['g:' + g.id, star(g) + g.name]), lead = own.length ? [...own, ['all', 'All games']] : [cats[0]];
     $('#chips').innerHTML = [...lead, ...cats.slice(1)].map(([k, l]) => `<button data-do="cat" data-id="${esc(k)}" aria-pressed="${k === sel}">${esc(l)}</button>`).join('');
-    const n90 = plays(), list = G.slice().sort((a, b) => n90[b.id] - n90[a.id]).filter(g => gc ? pool.includes(g) : sel === 'all' || (sel === 'left' ? !g.playonly && !scoreOf(g.id) : g.cat === sel));
+    $('#gbar').hidden = !gc; $('#gbar').className = 'gbar' + (gc && !own5 && gc.owner ? ' ask' : ''); if (gc) $('#gbar').innerHTML = `<div><b>${own5 ? `${esc(gc.name)} plays ${own5.length === 1 ? 'this game' : `these ${own5.length} games`}` : gc.owner ? `Which games does ${esc(gc.name)} play?` : `${esc(gc.name)} plays every game`}</b><small>${own5 ? 'Only these count on its leaderboard.' : gc.owner ? "Pick 1 to 5 and they'll be the only ones here." : 'Its creator can narrow it to 1 to 5.'}</small></div>${gc.owner ? `<button data-do="ggames" data-id="${esc(gc.id)}">${own5 ? 'Change' : 'Pick games'}</button>` : ''}`;
+    const n90 = plays(), list = G.slice().sort((a, b) => n90[b.id] - n90[a.id]).filter(g => gc ? !own5 || own5.includes(g) : sel === 'all' || (sel === 'left' ? !g.playonly && !scoreOf(g.id) : g.cat === sel));
     const tiles = list.map((g, i) => { const s = scoreOf(g.id);
       return `<article class="tile"><a href="${g.url}" ${newTab} data-play="${g.id}" aria-label="Play ${g.name}, opens ${esc(g.by)}${s ? `. Logged ${S.show(g, s)}, ${s.points} points` : ''}">
         <div class="cover">${g.nocover ? `<div class="plain">${g.name}</div>` : `<img src="covers/${g.id}.jpg" alt="${g.name} start screen" ${i > 1 ? 'loading="lazy"' : ''}>`}${s ? `<div class="done"><span>${S.show(g, s)}</span><b>${s.points} pts</b></div>` : '<span class="play">Play</span>'}</div></a>
         <div class="meta"><div><strong>${g.name}</strong><small>${g.blurb}${g.playonly ? '. Just for fun, no score.' : ''}</small></div>${g.playonly ? '' : `<button data-do="log" data-id="${g.id}" aria-label="${s ? 'Edit' : 'Log'} ${g.name} score">${s ? 'Edit' : 'Log'}</button>`}</div></article>`; });
     if (tiles.length > 3 && (C.ADSENSE_CLIENT || !live())) tiles.splice(3, 0, '<aside class="ad" id="ad" aria-label="Advertisement"></aside>');
     $('#wall').innerHTML = tiles.join('') || '<div class="empty" style="grid-column:1/-1"><h2>That\'s every game for today</h2><p>New puzzles tomorrow.</p><button class="main" data-do="go" data-id="leaderboard">See the leaderboard</button></div>';
-    if (gc) $('#wall').insertAdjacentHTML('beforeend', `<button class="more" data-do="cat" data-id="all">Show all ${G.length} games</button>`);
+    if (own5) $('#wall').insertAdjacentHTML('beforeend', `<button class="more" data-do="cat" data-id="all">Show all ${G.length} games</button>`);
     drawAd(); drawHow(); drawNews(); drawHome();
   }
   // iPhone Duo, unfolded: about 951x600 on its side, 669x880 upright (WebKit's published Safari sizes).
@@ -180,7 +181,7 @@
     no === sheetNo ? savedSheet(list) : toast(list.length > 1 ? `${list.length} scores saved` : `${list[0].g.name} saved`);
   }
 
-  function logSheet(id, d = today()) {
+  function logSheet(id, d = today(), back) {
     const g = G.find(x => x.id === id), s = g && scoreOf(id, d), picks = g && S.picks(g), at = `data-id="${id || ''}" data-day="${d}"`;
     const box = `<label for="paste">${g ? `Paste your ${g.name} result` : 'Paste what the game gave you when you tapped Share. Several at once is fine.'}</label><textarea id="paste" ${at} autocomplete="off" spellcheck="false"></textarea>`;
     sheet(g ? `How'd ${g.name} go?` : 'Paste a result', `
@@ -189,7 +190,8 @@
       ${!g ? '' : picks ? `<fieldset class="picks"><legend>Or tap it: ${g.label.toLowerCase()}</legend>${picks.map(([v, l]) => `<button data-do="pick" ${at} data-v="${v}" ${s && (s.failed ? v === 'X' : v !== 'X' && +s.raw === v) ? 'aria-pressed="true"' : ''} class="${l.length > 3 ? 'wide' : ''}">${l}</button>`).join('')}</fieldset>`
         : `<form id="f-log" ${at} novalidate><label for="raw">Or type it: ${g.label.charAt(0).toLowerCase() + g.label.slice(1)}</label><div class="line"><input id="raw" type="number" inputmode="decimal" enterkeyhint="done" step="${g.step || 1}" value="${s && !s.failed ? +s.raw : ''}"><button class="main">Save</button></div></form>`}
       ${canRead ? `<details><summary>Paste into a box instead</summary>${box}</details>` : ''}
-      ${g ? `<div class="acts"><a class="btn" href="${g.url}" ${newTab} data-play="${g.id}">Open ${g.name}</a>${s ? `<button class="red" data-do="unlog" ${at}>Remove score</button>` : ''}</div>` : ''}`);
+      ${g ? `<div class="acts"><a class="btn" href="${g.url}" ${newTab} data-play="${g.id}">Open ${g.name}</a>${s ? `<button class="red" data-do="unlog" ${at}>Remove score</button>` : ''}</div>` : ''}
+      ${back && canHome ? '<p class="tip">Tired of the back button? <button class="link" data-do="home">Add Brain Bagel to your Home Screen</button> and games open with their own close button.</p>' : ''}`);
   }
   async function afterName() {
     const code = ls.get('join'), t = todo, h = hold.get(); todo = null; let joined;
@@ -450,7 +452,7 @@
     // Played before midnight, back just after: it still counts for the day it was played.
     const d = o.day !== today() && new Date().getHours() < 3 ? o.day : today(); away = false;
     if (scoreOf(o.id, d)) return opened.drop(o.id);
-    opened.set(opened.list().map(x => x.id === o.id ? { ...x, asked: x.asked + 1 } : x)); logSheet(o.id, d); const no = sheetNo;
+    opened.set(opened.list().map(x => x.id === o.id ? { ...x, asked: x.asked + 1 } : x)); logSheet(o.id, d, true); const no = sheetNo;
     // Browsers that already granted clipboard access (mostly Android) can show the result ready to save.
     if (canRead && navigator.permissions) navigator.permissions.query({ name: 'clipboard-read' }).then(p => p.state === 'granted' && navigator.clipboard.readText().then(t => no === sheetNo && take(t, o.id, d, true))).catch(() => {});
   }
@@ -458,6 +460,9 @@
   setInterval(() => { if (!document.hidden && db && lastDay !== today() && !$('#sheet').open) { lastDay = today(); refresh().catch(() => {}); } }, 20000);
   // Another window saved something: redraw this one, unless a form is open here.
   addEventListener('storage', e => { if (e.key === 'daily.ping' && db) refresh().catch(() => {}); });
+  // Netlify's free plan can put a badge bottom right. The menu bar only moves up while the badge is really showing.
+  const badge = () => { const f = document.getElementById('nl-badge-frame'); let on = false; if (f) { const c = getComputedStyle(f), r = f.getBoundingClientRect(); on = c.display !== 'none' && c.visibility !== 'hidden' && +c.opacity > .05 && r.width > 8 && r.height > 8 && r.top < innerHeight; } document.documentElement.classList.toggle('nl', on); };
+  badge(); setInterval(badge, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(true); }); addEventListener('pageshow', e => { if (e.persisted) checkUpdate(true); }); setInterval(() => { if (!document.hidden) checkUpdate(); }, 3e5);
   document.addEventListener('visibilitychange', welcomeBack); addEventListener('focus', welcomeBack); addEventListener('pageshow', welcomeBack);
 
