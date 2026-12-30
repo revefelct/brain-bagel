@@ -109,7 +109,7 @@ footer button{min-height:44px;padding:0;background:none;font:inherit;color:inher
 .how.news li{display:list-item;text-align:left;font-weight:500;font-size:16px}.how.home .acts button.main,.how.news button{text-decoration:none;padding-inline:18px}.how.home .acts{justify-content:flex-start;gap:14px;margin-top:12px}
 @media(max-width:389.98px){.logo b{font-size:21px}.logo svg{width:30px;height:30px}#topinvite{padding-inline:11px 13px}}
 /* Phones: a slim floating menu bar with the page showing around it. --foot is how far it sits off the bottom. */
-:root{--foot:max(10px,calc(env(safe-area-inset-bottom,0px) - 8px))}html.nl{--foot:max(62px,env(safe-area-inset-bottom,0px))}
+:root{--foot:max(6px,calc(env(safe-area-inset-bottom,0px) - 14px))}
 @media(max-width:899.98px){.tabs{inset:auto 12px var(--foot);max-width:460px;margin-inline:auto;padding:0 4px;border:0;border-radius:22px;box-shadow:0 0 0 1.5px var(--line),0 6px 22px #0003}.tabs a{height:56px;gap:2px}
 body{padding-bottom:calc(var(--foot) + 76px)}#toast{bottom:calc(var(--foot) + 68px)}#update{bottom:calc(var(--foot) + 70px)}.board .me{bottom:calc(var(--foot) + 64px)}}
 @media(max-width:899.98px) and (max-height:500px){.tabs a{height:44px}body{padding-bottom:calc(var(--foot) + 60px)}}

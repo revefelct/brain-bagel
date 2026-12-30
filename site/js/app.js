@@ -16,8 +16,8 @@
   const sameTab = !framed && !installed && matchMedia('(pointer:coarse)').matches, newTab = sameTab ? '' : 'target="_blank" rel="noopener"';
   const canRead = !framed && !APP && !!(navigator.clipboard && navigator.clipboard.readText);
   const cats = [['all', 'All'], ['left', 'Still to play'], ['words', 'Words'], ['maps', 'Maps'], ['trivia', 'Trivia and more']];
-  const VERSION = '2026.12.30.2';   // keep the same as version.json: open pages compare the two and reload themselves
-  const NEWS = ['Every group is on the home page. Tap one to see just its games', 'Group creators can pick or change games right there', 'A slimmer menu bar, with no blank space under it'];
+  const VERSION = '2026.12.30.3';   // keep the same as version.json: open pages compare the two and reload themselves
+  const NEWS = ['Every group is on the home page. Tap one to see just its games', 'Group creators can pick or change games right there', 'The menu bar now sits right at the bottom of the screen'];
   let db, me = null, mine = [], groups = [], invites = [], cat = '', scope = null, gsel = '', view = 'games', lastDay = today(), away = true, todo = null;
 
   // Most-played first. A play is a day you opened the game here or logged a score, over the last 90 days. Ties keep the house order.
@@ -460,9 +460,6 @@
   setInterval(() => { if (!document.hidden && db && lastDay !== today() && !$('#sheet').open) { lastDay = today(); refresh().catch(() => {}); } }, 20000);
   // Another window saved something: redraw this one, unless a form is open here.
   addEventListener('storage', e => { if (e.key === 'daily.ping' && db) refresh().catch(() => {}); });
-  // Netlify's free plan can put a badge bottom right. The menu bar only moves up while the badge is really showing.
-  const badge = () => { const f = document.getElementById('nl-badge-frame'); let on = false; if (f) { const c = getComputedStyle(f), r = f.getBoundingClientRect(); on = c.display !== 'none' && c.visibility !== 'hidden' && +c.opacity > .05 && r.width > 8 && r.height > 8 && r.top < innerHeight; } document.documentElement.classList.toggle('nl', on); };
-  badge(); setInterval(badge, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(true); }); addEventListener('pageshow', e => { if (e.persisted) checkUpdate(true); }); setInterval(() => { if (!document.hidden) checkUpdate(); }, 3e5);
   document.addEventListener('visibilitychange', welcomeBack); addEventListener('focus', welcomeBack); addEventListener('pageshow', welcomeBack);
 
