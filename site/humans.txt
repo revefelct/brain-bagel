@@ -1,0 +1,16 @@
+/* TEAM */
+Builder: revefelct
+Site: https://github.com/revefelct
+
+/* THE STACK */
+Site: plain HTML, CSS and JavaScript. No framework, no build step.
+Data: Supabase (Postgres) with row-level security
+Rules: the database checks every score and recalculates the points itself
+Tests: score readers and the database rules run in-process (PGlite), no server needed
+
+/* HOW IT WAS MADE */
+Product, scoring, design and testing: a human who plays these games every morning
+Typing: a lot of it by AI coding tools
+
+/* IF YOU FOUND THIS FILE */
+Your streak is safe with me. Say hi: open an issue.

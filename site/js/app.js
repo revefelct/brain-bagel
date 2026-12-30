@@ -416,3 +416,4 @@ const row = $('#lb-games'), x = row.scrollLeft, m = mark(document.activeElement)
     else if (shared) await take(shared).catch(e => { logSheet(); fail(e); }); else welcomeBack();
   })().catch(e => { ready(); if (db) return fail(e); $('#offline').hidden = false; });
 }
+try { console.log('%c Brain Bagel %c scores are checked by the database, not by the browser. Nice try though. github.com/revefelct/brain-bagel', 'background:#111;color:#fff;padding:3px 6px;border-radius:3px;font-weight:600', 'color:#888'); } catch { /* console blocked */ }

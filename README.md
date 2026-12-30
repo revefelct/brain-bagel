@@ -1,5 +1,7 @@
 # Brain Bagel
 
+[![tests](https://github.com/revefelct/brain-bagel/actions/workflows/ci.yml/badge.svg)](https://github.com/revefelct/brain-bagel/actions/workflows/ci.yml)
+
 One place to play the daily puzzle games you and your friends already love, with a leaderboard for each friend group.
 
 **Live: [brainbagel.app](https://brainbagel.app)**
@@ -22,6 +24,15 @@ Friends play Wordle, MapTap, Bandle and a dozen others, then paste scores into a
 | Website | Plain HTML, CSS and JavaScript, no build step, hosted on Netlify |
 | Accounts and scores | Supabase (Postgres), with sign-in by emailed code or link |
 | Phone app | Expo wrapper, still a prototype |
+
+```mermaid
+flowchart LR
+  P["Player pastes a result"] --> R["Game reader<br/>(site/js/games.js)"]
+  R --> S["Score 0-100"]
+  S --> F["Database function<br/>checks who, rejects impossible scores"]
+  F --> D[("Postgres + row-level security")]
+  D --> L["Friend-group leaderboards"]
+```
 
 Some decisions worth a look:
 - **Reading scores** (`site/js/games.js`): games can't share results with other sites, so each game has a small reader for its share text. The readers handle odd spacing, thousands separators, group chats and old results, and refuse to guess when a paste is unclear.
