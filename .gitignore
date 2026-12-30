@@ -1,0 +1,7 @@
+node_modules/
+app/site.js
+.env*
+*.log
+.DS_Store
+tests/shots/
+*.zip

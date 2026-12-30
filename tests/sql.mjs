@@ -1,0 +1,39 @@
+import {PGlite} from '@electric-sql/pglite'; import fs from 'fs'; import vm from 'vm';
+const db=new PGlite(); const S=fs.readFileSync('../supabase/schema.sql','utf8');
+await db.exec(`create role anon; create role authenticated; create schema auth; grant usage on schema auth,public to anon,authenticated;
+create table auth.users(id uuid primary key, phone text, email text, phone_confirmed_at timestamptz, email_confirmed_at timestamptz);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid',true),'')::uuid $$; grant execute on function auth.uid() to anon,authenticated;`);
+await db.exec(S); await db.exec(S); console.log('schema runs twice ok');
+const U=[1,2,3].map(i=>`00000000-0000-0000-0000-00000000000${i}`);
+await db.exec(`insert into auth.users values('${U[0]}','15550000001',null,now(),null),('${U[1]}','15550000002',null,now(),null),('${U[2]}',null,'C@x.com',null,now())`);
+const as=async(u,q,p=[])=>{await db.exec(`reset role; select set_config('app.uid','${u||''}',false); set role ${u?'authenticated':'anon'}`);try{return (await db.query(q,p)).rows}catch(e){return 'ERR '+e.message}finally{await db.exec('reset role')}};
+const T=(await db.query("select (now() at time zone 'utc')::date::text d")).rows[0].d;
+const L=(...a)=>console.log(...a.map(x=>typeof x=='string'?x:JSON.stringify(x)));
+for(const [i,n] of ['Ann','Bob','Cy'].entries()) await as(U[i],'select set_name($1)',[n]);
+L('log',await as(U[0],"select log_score('krillion',$1,420,false)",[T]),await as(U[1],"select log_score('wordle',$1,1,false)",[T]),await as(U[2],"select log_score('wordle',$1,null,true)",[T]));
+L('bad',await as(U[0],"select log_score('krillion',$1,9999,false)",[T]),await as(U[0],"select log_score('krillion','2020-01-01',1,false)"),await as(null,"select log_score('krillion',$1,1,false)",[T]),await as(U[0],`insert into scores values('${U[0]}','maptap','${T}',1,false,100)`));
+L('board anon',await as(null,"select * from leaderboard($1)",[T]));
+const g=(await as(U[0],"select create_group('Pals') id"))[0].id; const mg=await as(U[0],'select * from my_groups()'); L('groups',mg);
+L('outsider',await as(U[1],"select * from leaderboard($1,1,null,$2)",[T,g]),await as(U[1],'select * from groups'),await as(U[1],'select * from scores'),await as(U[1],'select * from group_invites'));
+L('invite',await as(U[0],"select invite_contact($1,'15550000002')",[g]),await as(U[0],"select invite_contact($1,'c@x.com')",[g]),await as(U[1],"select * from my_invites()"),await as(U[2],"select * from my_invites()"));
+L('accept',await as(U[1],"select answer_invite($1,true)",[g]),await as(U[1],"select answer_invite($1,true)",[g]),'join code',await as(U[2],"select join_group($1)",[mg[0].code.toLowerCase()]));
+L('group board',await as(U[1],"select * from leaderboard($1,7,null,$2)",[T,g]));
+L('detail group',await as(U[1],"select * from board($1,7,null,$2)",[T,g]));L('detail anon',await as(null,"select * from board($1)",[T]),'anon group:',await as(null,"select * from board($1,1,null,$2)",[T,g]));
+await as(U[1],"select log_score('maptap',$1,961,false)",[T]);await as(U[0],"select log_score('maptap',$1,964,false)",[T]);L('one game',(await as(null,"select * from board($1,1,'maptap')",[T])).map(r=>r.place+r.name+r.points));L('guess',(await as(null,"select * from board($1,1,'wordle')",[T])).map(r=>r.place+r.name+r.points));
+const X='00000000-0000-0000-0000-000000000009'; await db.exec(`insert into auth.users values('${X}','15550000009',null,now(),null)`); await as(X,"select set_name('Stranger')"); await as(X,"select log_score('krillion',$1,700,false)",[T]);
+L('STRANGER sees',await as(X,"select name from board($1,7)",[T]),await as(X,"select name from leaderboard($1,7)",[T]),'friends see',(await as(U[0],"select name from board($1,7)",[T])).map(r=>r.name),(await as(U[0],"select name from leaderboard($1,7,'krillion')",[T])).map(r=>r.name));
+L('FRIENDS outsider sees',(await as(U[2],"select name from board($1,7)",[T])).map(r=>r.name),'member sees',(await as(U[0],"select name from board($1,7)",[T])).map(r=>r.name),'old fn outsider',(await as(U[2],"select name from leaderboard($1,7)",[T])).map(r=>r.name),'signed out',(await as(null,"select name from board($1,7)",[T])).length,(await as(null,"select name from leaderboard($1,7)",[T])).length,'count',await as(null,"select scores_today($1)",[T]),'circle blocked?',await as(U[2],'select circle()'));
+L('calc blocked?',await as(null,"select * from my_invites()"));
+L('suggest',await as(null,"select suggest_game('Connections')"),await as(U[0],"select suggest_game('Globle')"),'read blocked:',await as(U[0],'select * from game_requests'),'too short:',await as(null,"select suggest_game('x')"));await as(U[0],'select delete_account()'); L('kept, unlinked',(await db.query('select name,user_id from game_requests')).rows); L('after delete',(await db.query('select (select count(*) from scores)::int s,(select count(*) from groups)::int g')).rows);
+// parity + parsing
+const w={};vm.runInNewContext(fs.readFileSync('../site/js/games.js','utf8'),{window:w}); let n=0,bad=0;
+for(const G of w.GAMES){const row=(await db.query('select * from games where id=$1',[G.id])).rows[0]; if(!row||row.kind!==G.kind||+row.max!==G.max){bad++;L('mismatch',G.id)}
+ for(let r=w.Score.lo(G);r<=w.Score.hi(G);r+=G.id=='qbdimes'?0.7:1){const v=Math.round(r*10)/10;const p=(await db.query('select calc_points($1,$2,$3,false) p',[G.kind,G.max,v])).rows[0].p;n++;if(p!==w.Score.points(G,v,false)){bad++;L(G.id,v,p,w.Score.points(G,v))}}}
+L(`parity ${n} checked, ${bad} differ`);
+const F=t=>w.Score.find(t).map(x=>x.g.id+':'+(x.failed?'X':x.raw)).join(' ');
+for(const t of ['Krillion #167\n412\n🐟⬛🦑','Krillion #167 412/700 🐟','www.maptap.gg December 9\n100🎯 97🔥\nFinal score: 964','Dimes No. 5\n⚪🔴🟢🟢🪙\n98.9 passer rating, 1 dime. Starter.\nqbdimes.io','Dimes No. 9 Primetime 🌙 💰\n🪙🔴\n70.4 passer rating','Wordle 1,654 4/6\n⬛🟨','Wordle 1,654 X/6*','Satle #1200 3/6','Bandle #900 X/6','#waffle1803 3/5','#travle #1100 +2','#travle #1100 +0 (Perfect)','Farflung Expedition #86\n🟩\n355 km','Minute Cryptic - 29 December, 2026\n🏆 1 hint – 2 under the community par','Wordle 1,654 4/6\n\nwww.maptap.gg December 9 99🔥 Final score: 928\nKrillion #167 300','Worldle #1803 2/6']) L(JSON.stringify(t.slice(0,40)),'→',F(t)||'(none)');
+{const n=async v=>await as(U[1],'select set_name($1)',[v]);const E=r=>typeof r=='string'?r.slice(4,50):'ok';
+L('names:',...(await Promise.resolve([])),E(await n('WIN evil.com')),'|',E(await n('\u200b\u200b\u200b')),'|',E(await n('J. Smith')),'|',E(await n('Bob')));
+const g=(await as(U[1],"select create_group('Two') id"))[0].id;const c0=(await as(U[1],'select * from my_groups()'))[0].code;await as(U[2],'select join_group($1)',[c0]);
+L('non-owner kick:',E(await as(U[2],'select remove_member($1,$2)',[g,U[1]])),'| owner kick:',E(await as(U[1],'select remove_member($1,$2)',[g,U[2]])),'| people',(await as(U[1],'select * from group_people($1)',[g])).length,'| old code:',E(await as(U[2],'select join_group($1)',[c0])),'| outsider list:',E(await as(U[2],'select * from group_people($1)',[g])));
+await as(U[1],"select invite_contact($1,'c@x.com')",[g]);await as(U[2],'select answer_invite($1,false)',[g]);await as(U[1],"select invite_contact($1,'c@x.com')",[g]);L('declined stays declined:',(await as(U[2],'select * from my_invites()')).length===0);}

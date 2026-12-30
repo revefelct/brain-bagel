@@ -1,0 +1,2 @@
+{ "expo": { "name": "Brain Bagel", "slug": "brain-bagel", "version": "1.0.0", "orientation": "default", "userInterfaceStyle": "automatic", "icon": "./icon.png",
+  "ios": { "supportsTablet": true, "bundleIdentifier": "app.brainbagel" }, "android": { "package": "app.brainbagel" } } }

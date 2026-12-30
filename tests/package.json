@@ -1,0 +1,1 @@
+{ "private": true, "scripts": { "test": "node texts.cjs && node sql.mjs" }, "dependencies": { "@electric-sql/pglite": "*" } }
