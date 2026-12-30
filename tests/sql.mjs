@@ -47,4 +47,24 @@ const g=(await as(U[1],"select create_group('Two') id"))[0].id;const c0=(await a
 L('non-owner kick:',E(await as(U[2],'select remove_member($1,$2)',[g,U[1]])),'| owner kick:',E(await as(U[1],'select remove_member($1,$2)',[g,U[2]])),'| people',(await as(U[1],'select * from group_people($1)',[g])).length,'| old code:',E(await as(U[2],'select join_group($1)',[c0])),'| outsider list:',E(await as(U[2],'select * from group_people($1)',[g])));
 await as(U[1],"select invite_contact($1,'c@x.com')",[g]);await as(U[2],'select answer_invite($1,false)',[g]);await as(U[1],"select invite_contact($1,'c@x.com')",[g]);L('declined stays declined:',(await as(U[2],'select * from my_invites()')).length===0);ok('a declined invite stays declined',(await as(U[2],'select * from my_invites()')).length===0);}
 
+// group games, main group, standings
+{const V=[21,22,23].map(i=>`00000000-0000-0000-0000-0000000000${i}`);for(const [i,v] of V.entries()){await db.exec(`insert into auth.users values('${v}',null,'v${i}@x.com',null,now())`);await as(v,'select set_name($1)',['Vee'+i]);}
+const D=n=>{const d=new Date(T+'T12:00Z');d.setUTCDate(d.getUTCDate()-n);return d.toISOString().slice(0,10)};
+const g=(await as(V[0],"select create_group('Picks') id"))[0].id,code=(await as(V[0],'select code from my_groups()'))[0].code;await as(V[1],'select join_group($1)',[code]);
+const put=(u,g,n,raw,pts)=>db.query('insert into public.scores(user_id,game_id,day,raw,points) values($1,$2,$3,$4,$5)',[u,g,D(n),raw,pts]);
+await put(V[0],'krillion',0,700,100);await put(V[0],'krillion',1,350,50);await put(V[0],'wordle',5,1,100);
+await put(V[1],'krillion',0,70,10);await put(V[1],'krillion',1,560,80);await put(V[1],'krillion',2,560,80);await put(V[1],'wordle',2,1,100);await put(V[2],'krillion',0,700,100);
+const st=(u,r,o={})=>as(u,'select * from standings($1,$2,$3,$4,$5,$6)',[o.from||D(6),o.to||D(0),r,o.game||null,o.group===undefined?g:o.group,!!o.all]),v=r=>Array.isArray(r)?r.map(x=>x.name+':'+ +x.value).join():r;
+ok('total',v(await st(V[0],'total'))==='Vee1:270,Vee0:250');ok('average',v(await st(V[0],'avg'))==='Vee0:83.3,Vee1:67.5');ok('days won',v(await st(V[0],'wins'))==='Vee0:2,Vee1:2');ok('streak',v(await st(V[0],'streak'))==='Vee1:3,Vee0:2');ok('best day',v(await st(V[0],'best'))==='Vee1:180,Vee0:100');
+ok('one day only',v(await st(V[0],'total',{from:D(1),to:D(1)}))==='Vee1:80,Vee0:50');ok('average needs 3',(await st(V[0],'avg',{from:D(0)})).length===0);
+ok('only the owner picks games',isErr(await as(V[1],"select set_group_games($1,array['krillion'])",[g])));ok('outsider cannot pick',isErr(await as(V[2],"select set_group_games($1,array['krillion'])",[g])));
+ok('at most five',isErr(await as(V[0],"select set_group_games($1,array['krillion','wordle','satle','bandle','waffle','travle'])",[g])));ok('real games only',isErr(await as(V[0],"select set_group_games($1,array['nope'])",[g])));
+await as(V[0],"select set_group_games($1,array['wordle','wordle'])",[g]);ok('picked games stored once',JSON.stringify((await as(V[1],'select games from my_groups()'))[0].games)==='["wordle"]');
+ok('board counts only picked games',v(await st(V[1],'total'))==='Vee1:100,Vee0:100');ok('all games still available',v(await st(V[1],'total',{all:true}))==='Vee1:270,Vee0:250');ok('one other game still available',v(await st(V[1],'total',{game:'krillion'}))==='Vee1:170,Vee0:150');
+await as(V[0],'select set_group_games($1,$2)',[g,null]);ok('back to every game',v(await st(V[1],'total'))==='Vee1:270,Vee0:250');
+ok('standings closed to outsiders',isErr(await st(V[2],'total')));ok('standings: stranger sees only themselves',v(await st(V[2],'total',{group:null}))==='Vee2:100');ok('standings: signed out sees nobody',(await st(null,'total',{group:null})).length===0);
+const g2=(await as(V[0],"select create_group('Another') id"))[0].id;await as(V[0],'select set_main_group($1)',[g]);await as(V[0],'select set_main_group($1)',[g2]);const mine=await as(V[0],'select id,main from my_groups()');ok('one main group, listed first',mine.filter(x=>x.main).length===1&&mine[0].id===g2);ok('main is personal',!(await as(V[1],'select main from my_groups()'))[0].main);
+ok('cannot pin a group you are not in',isErr(await as(V[2],'select set_main_group($1)',[g])));await as(V[0],'select set_main_group(null)');ok('main can be cleared',!(await as(V[0],'select main from my_groups()')).some(x=>x.main));
+ok('Farflung bonus score accepted, capped at 100 points',(await as(V[0],"select log_score('farflung',$1,610,false) p",[T]))[0].p===100);ok('impossible Farflung refused',isErr(await as(V[0],"select log_score('farflung',$1,700,false)",[T])));}
+
 L(`${checks} database checks, ${fails.length} failed`);process.exit(fails.length?1:0);

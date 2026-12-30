@@ -19,9 +19,13 @@
         mem.scores = mem.scores.filter(s => !(s.game_id === id && s.day === day)); mem.scores.push({ game_id: id, day, raw, failed, points }); save(); return points; },
       async unlog(id, day = iso(new Date())) { load(); mem.scores = mem.scores.filter(s => !(s.game_id === id && s.day === day)); save(); },
       async mine() { load(); return mem.scores.slice(); },
-      async board({ days, game }) { const from = ago(days - 1), r = mem.scores.filter(s => s.day >= from && (!game || s.game_id === game));
-        return r.length ? [{ place: 1, name: mem.name || 'You', points: r.reduce((a, s) => a + s.points, 0), played: r.length, me: true, games: r.map(s => ({ game: s.game_id, day: s.day, raw: s.raw, failed: s.failed, points: s.points })).sort((a, b) => b.day.localeCompare(a.day) || b.points - a.points) }] : []; },
-      async scoresToday() { return 0; }, async groups() { return mem.groups.map(g => ({ ...g, members: 1, owner: true })); }, async invites() { return []; },
+      async board({ from, to, rank, game, group, all }) { load(); const gr = mem.groups.find(g => g.id === group), only5 = !game && !all && gr && gr.games && gr.games.length ? gr.games : null;
+        const r = mem.scores.filter(s => s.day >= from && s.day <= to && (!game || s.game_id === game) && (!only5 || only5.includes(s.game_id))), pts = r.reduce((a, s) => a + s.points, 0), by = {}; r.forEach(s => by[s.day] = (by[s.day] || 0) + s.points);
+        let run = 0, best = 0, last = 0; Object.keys(by).sort().forEach(d => { const n = Math.round(Date.parse(d) / 864e5); run = n === last + 1 ? run + 1 : 1; last = n; best = Math.max(best, run); });
+        if (rank === 'avg' && r.length < 3) return [];
+        return r.length ? [{ place: 1, name: mem.name || 'You', points: pts, played: r.length, me: true, value: { avg: Math.round(10 * pts / r.length) / 10, wins: Object.values(by).filter(Boolean).length, streak: best, best: Math.max(...Object.values(by)) }[rank] ?? pts, games: r.map(s => ({ game: s.game_id, day: s.day, raw: s.raw, failed: s.failed, points: s.points })).sort((a, b) => b.day.localeCompare(a.day) || b.points - a.points) }] : []; },
+      async scoresToday() { return 0; }, async groups() { load(); return mem.groups.map(g => ({ ...g, members: 1, owner: true })).sort((a, b) => !!b.main - !!a.main); },
+      async setGames(id, games) { load(); mem.groups.find(g => g.id === id).games = games && games.length ? games : null; save(); }, async setMain(id) { load(); mem.groups.forEach(g => g.main = g.id === id); save(); }, async invites() { return []; },
       async createGroup(n) { load(); const id = 'g' + Date.now(); mem.groups.push({ id, name: n.trim(), code: '' }); save(); return id; },
       async leaveGroup(id) { load(); mem.groups = mem.groups.filter(g => g.id !== id); save(); },
       joinGroup: async () => only(), invite: async () => only(), answer: async () => only(), sendCode: async () => only(), checkCode: async () => only(),
@@ -43,9 +47,10 @@
       log: (id, raw, failed, day) => rpc('log_score', { p_game: id, p_day: day || iso(new Date()), p_raw: raw, p_failed: failed }),
       unlog: (id, day) => rpc('delete_score', { p_game: id, p_day: day || iso(new Date()) }),
       async mine() { if (!await uid()) return []; return ok(await sb.from('scores').select('game_id,day,raw,failed,points').gte('day', ago(90))); },
-      board: ({ days, game, group }) => (group ? rpc : open)('board', { p_day: iso(new Date()), p_days: days, p_game: game || null, p_group: group || null }),
+      board: ({ from, to, rank, game, group, all }) => (group ? rpc : open)('standings', { p_from: from, p_to: to, p_rank: rank || 'total', p_game: game || null, p_group: group || null, p_all: !!all }),
       scoresToday: () => open('scores_today', { p_day: iso(new Date()) }),
       async groups() { return await uid() ? rpc('my_groups') : []; }, async invites() { return await uid() ? rpc('my_invites') : []; },
+      setGames: (id, games) => rpc('set_group_games', { p_group: id, p_games: games }), setMain: id => rpc('set_main_group', { p_group: id }),
       createGroup: n => rpc('create_group', { p_name: n }), joinGroup: c => rpc('join_group', { p_code: c }), leaveGroup: id => rpc('leave_group', { p_group: id }),
       invite: (id, c) => rpc('invite_contact', { p_group: id, p_contact: c }), answer: (id, yes) => rpc('answer_invite', { p_group: id, p_accept: yes }),
       people: id => rpc('group_people', { p_group: id }), removeMember: (id, u) => rpc('remove_member', { p_group: id, p_user: u }),
@@ -62,5 +67,5 @@
       s.onload = res; s.onerror = () => rej(new Error('Could not reach the server. Check your connection and reload.')); document.head.append(s); });
     return remote(window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY));
   };
-  window.today = () => iso(new Date()); window.daysAgo = ago;
+  window.today = () => iso(new Date()); window.daysAgo = ago; window.isoDay = iso;
 })();

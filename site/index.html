@@ -40,6 +40,8 @@
     <div class="chips" id="chips" role="group" aria-label="Filter games"></div>
     <button class="duo" id="held" data-do="account" hidden></button>
     <button class="duo" id="duo" data-do="duo" hidden><b>Play two at once</b><span>One game on each side of your iPhone Duo</span></button>
+    <section class="how news" id="news" aria-label="What's new" hidden></section>
+    <section class="how home" id="home" aria-label="Add to Home Screen" hidden></section>
     <section class="how" id="how" aria-label="How to log a score" hidden></section>
     <div class="wall" id="wall"></div>
     <form id="f-suggest" class="suggest">
@@ -55,13 +57,15 @@
     <div class="head"><div><h1>Leaderboard</h1><p id="lb-what"></p></div></div>
     <div class="seg" id="scope" role="group" aria-label="Whose scores"></div>
     <div class="picker" id="lb-games" role="group" aria-label="Which game"></div>
-    <div class="seg" id="lb-bar" role="group" aria-label="Period"><button data-do="lbdays" data-id="1">Today</button><button data-do="lbdays" data-id="7">Last 7 days</button></div>
+    <div class="seg" id="lb-bar" role="group" aria-label="When"></div>
+    <div class="rank" id="lb-rank" role="group" aria-label="Rank by" hidden></div>
     <div id="board" aria-live="polite"></div>
   </section>
 
   <section id="v-groups" hidden>
     <div class="head"><div><h1>Your groups</h1><p>A private leaderboard for each set of friends.</p></div></div>
     <div id="invites"></div>
+    <div class="seg" id="gfilter" role="group" aria-label="Which group" hidden></div>
     <div id="grouplist"></div>
     <div class="two">
       <form id="f-new"><h2>Start a group</h2><label for="g-name">Group name</label><input id="g-name" maxlength="30" minlength="2" required autocomplete="off"><button class="main">Create group</button></form>
@@ -150,6 +154,7 @@
 
 <dialog id="sheet" aria-labelledby="sheet-title"><div id="sheetbody"></div></dialog>
 <div id="toast" role="status"></div>
+<div id="update" role="status" hidden><span>A new version is ready</span><button data-do="reload">Update</button></div>
 
 <script src="js/config.js"></script>
 <script src="js/games.js"></script>

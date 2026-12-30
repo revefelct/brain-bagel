@@ -15,7 +15,8 @@ Friends play Wordle, MapTap, Bandle and a dozen others, then paste scores into a
 - Lists the games in one mobile-first scroll and opens each one on its own site
 - Reads the result a player copies from a game's Share button and logs it, even when several results are pasted together
 - Turns every game's score into 0 to 100 points, so different games can share one leaderboard
-- Ranks friend groups overall and by game, for today or the last 7 days
+- Lets each group's creator pick the 1 to 5 games that count, and each player pin a main group
+- Ranks friend groups by total, average, days won, streak or best day, from today to all time
 - Shows scores only to people who share a group
 
 ## How it's built

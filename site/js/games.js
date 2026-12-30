@@ -15,7 +15,9 @@
   const R = {
     krillion: t => { const s = num(t, rx(`${K}${KG}(?:(?<=\\n)[^\\p{L}\\d\\n]*|(?<=#[\\d,]+)[^\\p{L}\\d\\n]+|score:?\\s*)(\\d{1,3})(?![\\d,.]*\\d|\\s*(?:m|ft|km)\\b)(?:\\s*/\\s*700)?(?:\\s*(?:pts|points))?${lineEnd}`));
       if (s !== null) return s; const d = num(t, rx(`${K}${KG}(?<![\\d,.])(\\d{1,3}(?:[,.\\s]\\d{3})|\\d{1,4})\\s*m\\b`)); return d === null ? null : d / 10; },
-    farflung: t => num(t, rx(`\\bFarflung\\b${gap('farflung', 120)}(?:(?<=\\n)|(?<=#[\\d,]+\\s+)|[^\\p{L}\\d\\s,.#]\\s*|(?:score|distance|got|away|by)\\s+)(?<![\\d,.])(\\d{1,3}(?:\\.\\d+)?|\\d{1,3}(?:[,.\\s]\\d{3})+|\\d{4,})\\s*km\\b`)),
+    // "Farflung #85 · 335/500 km". The number before the slash is the score. Harder settings can take it past 500.
+    farflung: t => { const H = `\\bFarflung\\b${gap('farflung', 120)}`, r = [...t.matchAll(rx(`${H}(?<![\\d,.])(\\d{1,3}(?:\\.\\d+)?)\\s*(?:\\/|(?:out )?of)\\s*500\\s*km\\b`))].map(m => +m[1]);
+      return r.length ? only(r) : num(t, rx(`${H}(?:(?<=\\n)|(?<=#[\\d,]+\\s+)|[^\\p{L}\\d\\s,.#/]\\s*|(?:score|distance|got|away|by)\\s+)(?<![\\d,.])(\\d{1,3}(?:\\.\\d+)?|\\d{1,3}(?:[,.\\s]\\d{3})+|\\d{4,})\\s*km\\b`)); },
     wordle: t => num(t, rx(`\\bWordle\\s+#?(?:${NO}):?\\s+([1-6X])\\/6(?![\\d.]*\\d)`)),
     maptap: t => num(t, rx(`\\bmaptap${gap('maptap', 200)}Final score:?\\s*(\\d{1,3}(?:[,.\\s'’]\\d{3})(?!\\d)|\\d{1,4})(?!\\d|\\s*[-–]\\s*\\d)`)),
     qbdimes: t => num(t, rx(`\\bDimes No\\.?\\s*(?:${NO})(?!\\d|[^\\n]{0,12}Primetime|\\s*Primetime)${gap('qbdimes', 90)}(?<![\\d.,])(\\d{1,3}(?:[.,]\\d)?)\\s*passer rating`)),
@@ -36,7 +38,7 @@
     { id: 'krillion', emoji: '🦐', name: 'Krillion', by: 'krillion.io', url: 'https://krillion.io/', cat: 'trivia', blurb: 'Rarer answers sink deeper',
       kind: 'max', max: 700, label: 'The big number, out of 700 (not the depth)' },
     { id: 'farflung', emoji: '🗺️', name: 'Farflung', by: 'Farflung LLC', url: 'https://farflung.game/', cat: 'maps', blurb: 'Pin the country nobody else picks',
-      kind: 'max', max: 500, label: 'Distance in km, up to 500', unit: ' km' },
+      kind: 'max', max: 500, cap: 675, label: 'Distance in km', unit: ' km' },
     { id: 'wordle', emoji: '🟩', name: 'Wordle', by: 'The New York Times', url: 'https://www.nytimes.com/games/wordle/index.html', cat: 'words', blurb: 'Five letters, six tries', nocover: true,
       kind: 'guess', max: 6, label: 'Guesses used' },
     { id: 'maptap', emoji: '📍', name: 'MapTap', by: 'MapTap Inc', url: 'https://maptap.gg/', cat: 'maps', blurb: 'Tap five places on the globe',
@@ -67,7 +69,7 @@
   const old = (id, t) => { if (!ON[id]) return false; const m = clean(t).match(new RegExp(NAMES[id] + '[^\\n#\\d]{0,20}#?\\.?\\s*(\\d{1,3}(?:[,.\'’' + (id === 'wordle' ? ' ' : '') + ']\\d{3})+(?!\\d)|\\d+)', 'iu')); if (!m) return false;
     const d = new Date(), n = ON[id] + Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 29)) / 864e5); return Math.abs(val(m[1]) - n) > 1; };
   const read = (g, t) => { try { return R[g.id] ? R[g.id](clean(t)) : null; } catch { return null; } };   // very old phones lack part of this syntax: they can still type a score
-  const lo = g => g.kind === 'guess' ? 1 : g.kind === 'par' ? -20 : 0, hi = g => g.max;
+  const lo = g => g.kind === 'guess' ? 1 : g.kind === 'par' ? -20 : 0, hi = g => g.cap || g.max; // cap: the most a game can give once its bonuses are added. Points still stop at 100.
   window.Score = {
     lo, hi, old,
     // Same formula as calc_points() in schema.sql. The server's answer is the one that counts.

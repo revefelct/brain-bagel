@@ -12,6 +12,10 @@ insert into public.games (id, kind, max) values
   ('waffle','stars',5), ('squardle','left',12), ('travle','plus',20), ('minutecryptic','par',30)
 on conflict (id) do update set kind = excluded.kind, max = excluded.max;
 
+-- cap: the highest score a game can really give when bonuses go past its normal maximum. Points still stop at 100.
+alter table public.games add column if not exists cap numeric;
+update public.games set cap = 675 where id = 'farflung';
+
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   name text not null check (char_length(name) between 2 and 20),
@@ -41,6 +45,9 @@ create table if not exists public.group_members (
   joined_at timestamptz not null default now(),
   primary key (group_id, user_id)
 );
+-- games: the 1 to 5 games a group plays, picked by its owner. Null means every game. main: the group a player sees first.
+alter table public.groups add column if not exists games text[];
+alter table public.group_members add column if not exists main boolean not null default false;
 create table if not exists public.group_invites (
   group_id uuid not null references public.groups(id) on delete cascade,
   contact text not null,
@@ -118,7 +125,7 @@ begin
   if p_day is null or p_day < today - 1 or p_day > today + 1 then raise exception 'Scores can only be logged for today'; end if;
   if not coalesce(p_failed, false) then
     lo := case g.kind when 'guess' then 1 when 'par' then -20 else 0 end;
-    hi := g.max;
+    hi := coalesce(g.cap, g.max);
     if p_raw is null or p_raw < lo or p_raw > hi then raise exception 'That score is out of range for this game'; end if;
     if g.kind <> 'max' and p_raw <> trunc(p_raw) then raise exception 'That score should be a whole number'; end if;
   end if;
@@ -203,6 +210,45 @@ begin
   from top order by (top.pl <= 100) desc, top.pl, (top.id = auth.uid()) desc nulls last, top.pname;
 end $$;
 
+-- Standings between two dates. p_rank: total, avg (needs 3 scores), wins (days in first), streak (most days in a row), best (best single day).
+-- A group that picked its games is ranked on those, unless p_all asks for everything. Same rules on who may see what as board().
+create or replace function public.standings(p_from date, p_to date, p_rank text default 'total', p_game text default null, p_group uuid default null, p_all boolean default false)
+returns table(place bigint, name text, value numeric, points bigint, played bigint, me boolean, games jsonb)
+language plpgsql stable security definer set search_path = '' as $$
+declare picks text[];
+begin
+  if p_group is not null and not exists (
+    select 1 from public.group_members m where m.group_id = p_group and m.user_id = auth.uid())
+  then raise exception 'You are not in this group'; end if;
+  if p_game is null and not coalesce(p_all, false) then select g.games into picks from public.groups g where g.id = p_group; end if;
+  return query
+  with s as (
+    select x.* from public.scores x
+    where x.day between p_from and p_to
+      and (p_game is null or x.game_id = p_game) and (picks is null or x.game_id = any(picks))
+      and x.user_id in (select public.circle())
+      and (p_group is null or x.user_id in (select m.user_id from public.group_members m where m.group_id = p_group))),
+  d as (select s.user_id, s.day, sum(s.points)::bigint pts from s group by s.user_id, s.day),
+  top as (select d.day, max(d.pts) m from d group by d.day),
+  dd as (select d.user_id, max(d.pts) best, count(*) filter (where d.pts = top.m and d.pts > 0) wins from d join top on top.day = d.day group by d.user_id),
+  run as (select q.user_id, max(q.n) n from (
+    select o.user_id, count(*) n from (select d.user_id, d.day - (row_number() over (partition by d.user_id order by d.day))::int k from d) o group by o.user_id, o.k) q group by q.user_id),
+  t as (select s.user_id, sum(s.points)::bigint pts, count(*)::bigint n,
+      -- One game on one day is ranked by the exact score, so 964 beats 961 even though both are worth 96 points.
+      sum(case when p_game is null then 0 when s.failed then -1000 when g.kind = 'max' then s.raw
+               when p_from < p_to then 0 when g.kind in ('stars','left') then s.raw else -s.raw end) fine
+    from s join public.games g on g.id = s.game_id group by s.user_id),
+  v as (select t.*, case p_rank when 'avg' then round(t.pts::numeric / t.n, 1) when 'wins' then dd.wins when 'streak' then run.n when 'best' then dd.best else t.pts end::numeric val
+    from t join dd on dd.user_id = t.user_id join run on run.user_id = t.user_id where p_rank is distinct from 'avg' or t.n >= 3),
+  r as (select rank() over (order by v.val desc, case when coalesce(p_rank, 'total') = 'total' then v.fine end desc) pl, v.* from v),
+  lim as (select r.*, p.id, p.name pname from r join public.profiles p on p.id = r.user_id
+    where r.pl <= 100 or p.id = auth.uid() order by (r.pl <= 100) desc, r.pl, (p.id = auth.uid()) desc nulls last, p.name limit 201)
+  select lim.pl, lim.pname, lim.val, lim.pts, lim.n, coalesce(lim.id = auth.uid(), false),
+    (select jsonb_agg(jsonb_build_object('game', s.game_id, 'day', s.day, 'raw', s.raw, 'failed', s.failed, 'points', s.points) order by s.day desc, s.points desc, s.game_id)
+     from s where s.user_id = lim.id and s.day > p_to - 31)
+  from lim order by (lim.pl <= 100) desc, lim.pl, (lim.id = auth.uid()) desc nulls last, lim.pname;
+end $$;
+
 create or replace function public.create_group(p_name text) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare gid uuid; c text; abc text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -229,11 +275,33 @@ begin
   return gid;
 end $$;
 
-create or replace function public.my_groups()
-returns table(id uuid, name text, code text, members bigint, owner boolean)
+drop function if exists public.my_groups();
+create function public.my_groups()
+returns table(id uuid, name text, code text, members bigint, owner boolean, games text[], main boolean)
 language sql stable security definer set search_path = '' as $$
-  select g.id, g.name, g.code, (select count(*) from public.group_members x where x.group_id = g.id), g.owner = auth.uid()
-  from public.groups g join public.group_members m on m.group_id = g.id and m.user_id = auth.uid() order by g.name $$;
+  select g.id, g.name, g.code, (select count(*) from public.group_members x where x.group_id = g.id), g.owner = auth.uid(), g.games, m.main
+  from public.groups g join public.group_members m on m.group_id = g.id and m.user_id = auth.uid() order by m.main desc, g.name $$;
+
+-- Owner only: the 1 to 5 games this group plays. Null or empty goes back to every game.
+create or replace function public.set_group_games(p_group uuid, p_games text[]) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v text[];
+begin
+  if not exists (select 1 from public.groups g where g.id = p_group and g.owner = public.need_user()) then raise exception 'Only the group owner can do that'; end if;
+  select array_agg(distinct x) into v from unnest(p_games) x;
+  if coalesce(cardinality(v), 0) > 5 then raise exception 'Pick up to 5 games'; end if;
+  if exists (select 1 from unnest(v) x where x is null or not exists (select 1 from public.games g where g.id = x)) then raise exception 'Unknown game'; end if;
+  update public.groups set games = v where id = p_group;
+end $$;
+
+-- The one group a player wants to see first. Null clears it.
+create or replace function public.set_main_group(p_group uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.need_user();
+  if p_group is not null and not exists (select 1 from public.group_members m where m.group_id = p_group and m.user_id = auth.uid()) then raise exception 'You are not in this group'; end if;
+  update public.group_members set main = coalesce(group_id = p_group, false) where user_id = auth.uid();
+end $$;
 
 -- The owner leaving closes the group; anyone else just leaves.
 create or replace function public.leave_group(p_group uuid) returns void
@@ -310,9 +378,9 @@ begin delete from auth.users where id = public.need_user(); end $$;
 
 -- Lock the functions down, then open exactly what the site calls.
 revoke execute on all functions in schema public from public, anon, authenticated;
-grant execute on function public.leaderboard(date,int,text,uuid), public.board(date,int,text,uuid), public.scores_today(date), public.suggest_game(text) to anon, authenticated;
+grant execute on function public.leaderboard(date,int,text,uuid), public.board(date,int,text,uuid), public.standings(date,date,text,text,uuid,boolean), public.scores_today(date), public.suggest_game(text) to anon, authenticated;
 grant execute on function public.set_name(text), public.log_score(text,date,numeric,boolean), public.delete_score(text,date),
-  public.create_group(text), public.join_group(text), public.my_groups(), public.leave_group(uuid), public.group_people(uuid), public.remove_member(uuid,uuid),
+  public.create_group(text), public.join_group(text), public.my_groups(), public.set_group_games(uuid,text[]), public.set_main_group(uuid), public.leave_group(uuid), public.group_people(uuid), public.remove_member(uuid,uuid),
   public.invite_contact(uuid,text), public.my_invites(), public.answer_invite(uuid,boolean), public.delete_account() to authenticated;
 revoke all on public.games, public.profiles, public.scores, public.groups, public.group_members, public.group_invites, public.game_requests from anon, authenticated;
 grant select on public.profiles, public.scores to authenticated;
