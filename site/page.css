@@ -1,0 +1,23 @@
+/* The plain pages: one per game, and the full list. Colors and type come from app.css. */
+body.page { padding-bottom: 0; }
+.page main { max-width: 680px; }
+.page h1 { padding-top: 14px; font-size: clamp(32px, 8.4vw, 48px); text-wrap: balance; }
+.page h2 { font-size: 24px; margin: 38px 0 10px; }
+.page main p { line-height: 1.5; text-wrap: pretty; }
+.page .lead { font-size: 19px; margin-top: 14px; }
+.page .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; text-decoration: none; }
+.page ol { margin: 0 0 18px; padding-left: 24px; }
+.page li { margin: 8px 0; line-height: 1.5; }
+.try { background: var(--sun); color: #141213; border-radius: var(--r); padding: 18px; margin-top: 24px; display: grid; gap: 12px; }
+.try label { font-size: 20px; font-weight: 800; margin: 0; }
+.try textarea { width: 100%; font: 500 16px/1.4 inherit; font-family: inherit; background: #fff; color: #141213; border: 0; border-radius: 14px; padding: 12px 14px; resize: vertical; }
+.try textarea::placeholder { color: #6b6460; opacity: 1; }
+.try .acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.try .btn { background: #fff; color: #141213; } .try .btn.main { background: #141213; color: #fff; }
+#said { font-size: 20px; font-weight: 700; display: grid; gap: 12px; justify-items: start; } #said:empty { display: none; }
+.page table { width: 100%; border-collapse: collapse; margin-top: 14px; font-variant-numeric: tabular-nums; }
+.page th, .page td { text-align: left; padding: 10px 0; border-bottom: 1.5px solid var(--line); } .page th:last-child, .page td:last-child { text-align: right; } .page td:last-child { font-weight: 800; } .page th { font-weight: 500; color: var(--mute); }
+.page figure { margin: 14px 0 0; } .page pre { font: 500 16px/1.45 inherit; font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 14px 16px; border-radius: 16px; box-shadow: inset 0 0 0 1.5px var(--line); } .page figcaption { color: var(--mute); margin-top: 8px; }
+ul.links { list-style: none; padding: 0; margin: 0; } ul.links li { border-bottom: 1.5px solid var(--line); margin: 0; padding: 12px 0; } ul.links a { font-weight: 800; font-size: 18px; display: block; } ul.links span { color: var(--mute); }
+.page .fine { margin-top: 34px; }
+.page footer { margin-top: 24px; }

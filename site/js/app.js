@@ -16,8 +16,8 @@
   const sameTab = !framed && !installed && matchMedia('(pointer:coarse)').matches, newTab = sameTab ? '' : 'target="_blank" rel="noopener"';
   const canRead = !framed && !APP && !!(navigator.clipboard && navigator.clipboard.readText);
   const cats = [['all', 'All'], ['left', 'Still to play'], ['words', 'Words'], ['maps', 'Maps'], ['trivia', 'Trivia and more']];
-  const VERSION = '2026.12.30.3';   // keep the same as version.json: open pages compare the two and reload themselves
-  const NEWS = ['Every group is on the home page. Tap one to see just its games', 'Group creators can pick or change games right there', 'The menu bar now sits right at the bottom of the screen'];
+  const VERSION = '2026.12.31.1';   // keep the same as version.json: open pages compare the two and reload themselves
+  const NEWS = ['New games: Connections, Strands, Worldle and Tradle', 'Group creators can add them to a group from its Games button'];
   let db, me = null, mine = [], groups = [], invites = [], cat = '', scope = null, gsel = '', view = 'games', lastDay = today(), away = true, todo = null;
 
   // Most-played first. A play is a day you opened the game here or logged a score, over the last 90 days. Ties keep the house order.

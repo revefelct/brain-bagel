@@ -9,7 +9,8 @@ create table if not exists public.games (
 insert into public.games (id, kind, max) values
   ('krillion','max',700), ('farflung','max',500), ('maptap','max',1000), ('qbdimes','max',158.3), ('perceptle','max',100),
   ('wordle','guess',6), ('satle','guess',6), ('bandle','guess',6),
-  ('waffle','stars',5), ('squardle','left',12), ('travle','plus',20), ('minutecryptic','par',30)
+  ('waffle','stars',5), ('squardle','left',12), ('travle','plus',20), ('minutecryptic','par',30),
+  ('connections','left',4), ('strands','plus',20), ('worldle','guess',6), ('tradle','guess',6)
 on conflict (id) do update set kind = excluded.kind, max = excluded.max;
 
 -- cap: the highest score a game can really give when bonuses go past its normal maximum. Points still stop at 100.

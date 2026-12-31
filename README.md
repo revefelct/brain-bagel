@@ -45,7 +45,9 @@ I set the product direction, scoring, design and testing, and built it with AI c
 ## Run it
 Serve the `site` folder with any web server, such as `python3 -m http.server -d site`. To use your own database, run `supabase/schema.sql` in a new Supabase project and put its address and public key in `site/js/config.js`. With both left empty, the site runs in preview and keeps scores on your device.
 
-Tests: `cd tests && npm install && npm test` checks the score readers and the database. `python3 tests/final.py` runs the site in a browser and needs Playwright.
+The page for each game (such as `site/wordle-leaderboard/`), the sitemap and `robots.txt` are written by `node tools/pages.mjs`. Run it after adding a game: the points tables come from the same code that scores the site.
+
+Tests: `cd tests && npm install && npm test` checks the score readers and the database. `python3 tests/final.py` and `python3 tests/pages.py` run the site in a browser and need Playwright.
 
 ## Limits
 Scores are self-reported. The database rejects impossible ones but can't prove a score is real.
